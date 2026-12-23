@@ -6,8 +6,6 @@ Nutri Ai is an Android app concept for tracking nutrition, fasting, and daily we
 
 ## Preview
 
-Add or upload screenshots and other preview assets under `assets/preview/`, then add Markdown image references below. Keep filenames simple (for example, `nutrition-screen.png`) and use one image per screen you want to showcase.
-
 ![Nutrition screen](app/src/main/res/drawable/screen_nutrition.png)
 
 ## Features
@@ -23,11 +21,21 @@ The current screens are backed by sample data. Account, settings, and backend in
 
 ## Tech Stack
 
-- Kotlin **2.2.10**
-- Jetpack Compose and Material 3
-- Android Gradle Plugin **9.5.3**
-- Gradle Wrapper **9.6.0**
-- JDK **25** for the configured Gradle daemon; Java source/target compatibility is **11**
+<p>
+  <img src="https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin">
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-UI-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
+  <img src="https://img.shields.io/badge/Material%203-Design-6750A4?style=flat-square&logo=materialdesign&logoColor=white" alt="Material 3">
+  <img src="https://img.shields.io/badge/Android%20Gradle%20Plugin-9.5.3-3DDC84?style=flat-square&logo=android&logoColor=white" alt="AGP">
+  <img src="https://img.shields.io/badge/JDK-25-007396?style=flat-square&logo=openjdk&logoColor=white" alt="JDK">
+</p>
+
+> **Note:** This project is currently focused entirely on a high-fidelity **Jetpack Compose UI/UX implementation** powered by local in-memory sample data and view models. It serves as a robust frontend foundation ready for upcoming Firebase Authentication, Room database caching, and AI integration.
+
+- **UI Framework:** Kotlin & Jetpack Compose (Declarative UI)
+- **Design System:** Material 3 with custom glassmorphic theme tokens
+- **Architecture:** MVVM with reactive `StateFlow` and Repository pattern
+- **Build System:** Android Gradle Plugin **9.5.3**, Gradle **9.6.0**
+- **Compatibility:** Java source/target **11**, JDK **25**
 
 ## Requirements
 
