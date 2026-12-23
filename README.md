@@ -8,7 +8,7 @@ Nutri Ai is an Android app concept for tracking nutrition, fasting, and daily we
 
 Add or upload screenshots and other preview assets under `assets/preview/`, then add Markdown image references below. Keep filenames simple (for example, `nutrition-screen.png`) and use one image per screen you want to showcase.
 
-![Nutrition screen](res/drawable/screen_nutrition.png)
+![Nutrition screen](app/src/main/res/drawable/screen_nutrition.png)
 
 ## Features
 
