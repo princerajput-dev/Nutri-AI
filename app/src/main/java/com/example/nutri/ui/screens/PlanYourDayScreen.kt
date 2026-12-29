@@ -76,7 +76,9 @@ fun PlanYourDayScreen(
     onAddAgendaClick: () -> Unit,
     onToggleAgendaItem: (String) -> Unit,
     modifier: Modifier = Modifier,
-    bottomContentPadding: Dp = 108.dp
+    bottomContentPadding: Dp = 108.dp,
+    onEditAgendaItem: (String) -> Unit = {},
+    onDeleteAgendaItem: (String) -> Unit = {}
 ) {
     BoxWithConstraints(
         modifier = modifier
@@ -137,12 +139,46 @@ fun PlanYourDayScreen(
                 AgendaSectionHeader(onAddClick = onAddAgendaClick)
             }
 
-            items(items = uiState.agendaItems, key = { it.id }) { item ->
-                AgendaRowCard(
-                    item = item,
-                    isEmphasized = item.category == uiState.selectedCategory,
-                    onClick = { onToggleAgendaItem(item.id) }
-                )
+            if (uiState.agendaItems.isEmpty()) {
+                item(key = "agenda_empty") {
+                    NutriCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        borderColor = NutriBorder,
+                        contentPadding = PaddingValues(16.dp),
+                        onClick = onAddAgendaClick
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Nothing planned for this day",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NutriTextPrimary
+                                ),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "Tap to schedule a workout or meal",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 13.sp,
+                                    color = NutriTextSecondary
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(items = uiState.agendaItems, key = { it.id }) { item ->
+                    AgendaRowCard(
+                        item = item,
+                        isEmphasized = item.category == uiState.selectedCategory,
+                        onClick = { onToggleAgendaItem(item.id) },
+                        onEditClick = { onEditAgendaItem(item.id) },
+                        onDeleteClick = { onDeleteAgendaItem(item.id) }
+                    )
+                }
             }
         }
     }
@@ -549,7 +585,9 @@ private fun AgendaSectionHeader(
 private fun AgendaRowCard(
     item: AgendaItem,
     isEmphasized: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit
 ) {
     val icon = when (item.category) {
         PlanCategory.Workout -> NutriIcons.Dumbbell
@@ -623,6 +661,38 @@ private fun AgendaRowCard(
                     maxLines = 1
                 )
             }
+
+            Spacer(modifier = Modifier.width(4.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onEditClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = NutriIcons.EditPencil,
+                    contentDescription = "Edit ${item.title}",
+                    tint = NutriTextSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onDeleteClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = NutriIcons.CloseCircle,
+                    contentDescription = "Delete ${item.title}",
+                    tint = NutriTextTertiary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }
@@ -649,24 +719,24 @@ private fun PlanYourDayStandardPreview() {
     }
 }
 
-@Preview(
-    name = "Plan Your Day — Compact Phone",
-    device = "spec:width=340dp,height=740dp,dpi=420",
-    showSystemUi = false
-)
-@Composable
-private fun PlanYourDayCompactPreview() {
-    NutriTheme {
-        PlanYourDayScreen(
-            uiState = NutriSampleData.plan,
-            onSelectCategory = {},
-            onSelectViewMode = {},
-            onSelectCalendarDay = {},
-            onPreviousDay = {},
-            onNextDay = {},
-            onAutoPlanClick = {},
-            onAddAgendaClick = {},
-            onToggleAgendaItem = {}
-        )
-    }
-}
+//@Preview(
+//    name = "Plan Your Day — Compact Phone",
+//    device = "spec:width=340dp,height=740dp,dpi=420",
+//    showSystemUi = false
+//)
+//@Composable
+//private fun PlanYourDayCompactPreview() {
+//    NutriTheme {
+//        PlanYourDayScreen(
+//            uiState = NutriSampleData.plan,
+//            onSelectCategory = {},
+//            onSelectViewMode = {},
+//            onSelectCalendarDay = {},
+//            onPreviousDay = {},
+//            onNextDay = {},
+//            onAutoPlanClick = {},
+//            onAddAgendaClick = {},
+//            onToggleAgendaItem = {}
+//        )
+//    }
+//}

@@ -5,6 +5,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,19 +45,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.nutri.data.model.AgendaItem
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.nutri.NutriApplication
+import com.example.nutri.data.local.entity.AgendaItemEntity
+import com.example.nutri.data.local.entity.MealEntity
+import com.example.nutri.data.model.MealType
 import com.example.nutri.data.model.PlanCategory
 import com.example.nutri.data.model.NutriDestination
+import com.example.nutri.data.model.RecipePreview
 import com.example.nutri.data.repository.FakeNutriRepository
 import com.example.nutri.data.repository.NutriRepository
 import com.example.nutri.ui.navigation.NutriBottomNavigationBar
 import com.example.nutri.ui.screens.AutoPlanScreen
+import com.example.nutri.ui.screens.CustomWaterDialog
+import com.example.nutri.ui.screens.EditGoalsDialog
 import com.example.nutri.ui.screens.InsightsScreen
+import com.example.nutri.ui.screens.MealEntryDialog
 import com.example.nutri.ui.screens.NutritionScreen
 import com.example.nutri.ui.screens.PlanYourDayScreen
 import com.example.nutri.ui.screens.ProfileScreen
+import com.example.nutri.ui.viewmodel.PlanViewModel
+import com.example.nutri.ui.viewmodel.formatMinutesToTimeLabel
+import com.example.nutri.ui.viewmodel.NutritionViewModel
 import com.example.nutri.ui.theme.NutriCanvas
 import com.example.nutri.ui.theme.NutriOrange
 import com.example.nutri.ui.theme.NutriOrangeSoft
@@ -62,7 +81,6 @@ import com.example.nutri.ui.theme.NutriTextPrimary
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
  * Root composable for the Nutri app.
@@ -77,8 +95,22 @@ fun Nutri(
     var activeDestinationName by rememberSaveable { mutableStateOf(NutriDestination.Nutrition.name) }
     val activeDestination = NutriDestination.valueOf(activeDestinationName)
 
+    val context = LocalContext.current
+    val appContainer = remember(context) {
+        (context.applicationContext as NutriApplication).container
+    }
+    val nutritionViewModel: NutritionViewModel = viewModel(
+        factory = NutritionViewModel.factory(appContainer)
+    )
+    val nutritionDashboardState by nutritionViewModel.state.collectAsStateWithLifecycle()
+
+    val planViewModel: PlanViewModel = viewModel(
+        factory = PlanViewModel.factory(appContainer)
+    )
+    val planDashboardState by planViewModel.state.collectAsStateWithLifecycle()
+    val planState = planDashboardState.uiState
+
     val nutritionState by repository.nutritionState.collectAsState()
-    val planState by repository.planState.collectAsState()
     val autoPlanState by repository.autoPlanState.collectAsState()
     val insightsState by repository.insightsState.collectAsState()
     val profileState by repository.profileState.collectAsState()
@@ -87,13 +119,26 @@ fun Nutri(
     val scope = rememberCoroutineScope()
 
     var showAddAgendaDialog by remember { mutableStateOf(false) }
+    var itemBeingEdited by remember { mutableStateOf<AgendaItemEntity?>(null) }
     var showEditProfileDialog by remember { mutableStateOf(false) }
+    var showMealDialog by remember { mutableStateOf(false) }
+    var mealBeingEdited by remember { mutableStateOf<MealEntity?>(null) }
+    var prefillRecipe by remember { mutableStateOf<RecipePreview?>(null) }
+    var dialogInitialMealType by remember { mutableStateOf(MealType.Lunch) }
+    var showEditGoalsDialog by remember { mutableStateOf(false) }
+    var showCustomWaterDialog by remember { mutableStateOf(false) }
 
     fun notify(message: String) {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(message)
         }
+    }
+
+    LaunchedEffect(nutritionDashboardState.errorMessage) {
+        val message = nutritionDashboardState.errorMessage ?: return@LaunchedEffect
+        notify(message)
+        nutritionViewModel.clearError()
     }
 
     Box(
@@ -130,21 +175,67 @@ fun Nutri(
         ) { destination ->
             when (destination) {
                 NutriDestination.Nutrition -> {
+                    val roomUiState = nutritionDashboardState.uiState.copy(
+                        userDisplayName = profileState.user.displayName,
+                        cartCount = nutritionState.cartCount,
+                        fasting = nutritionState.fasting,
+                        recipes = nutritionState.recipes
+                    )
                     NutritionScreen(
-                        uiState = nutritionState,
-                        onSelectDay = repository::selectNutritionDay,
-                        onSelectMeal = repository::selectMealFilter,
-                        onToggleMealCompleted = repository::toggleMealCompleted,
-                        onToggleFastingPaused = repository::toggleFastingPaused,
+                        uiState = roomUiState,
+                        onSelectDay = nutritionViewModel::selectDayById,
+                        onSelectMeal = nutritionViewModel::selectMealFilter,
+                        onToggleMealCompleted = { mealType ->
+                            mealBeingEdited = null
+                            prefillRecipe = null
+                            dialogInitialMealType = mealType
+                            showMealDialog = true
+                        },
                         onRecipeClick = { recipe ->
-                            repository.addRecipeToMealBag(recipe.id)
-                            notify("Added ${recipe.title} to meal bag")
+                            mealBeingEdited = null
+                            prefillRecipe = recipe
+                            dialogInitialMealType = nutritionDashboardState.selectedMealType
+                            showMealDialog = true
                         },
                         onAvatarClick = {
                             activeDestinationName = NutriDestination.Profile.name
                         },
-                        onCartClick = {
-                            notify("${nutritionState.cartCount} recipes ready in your meal bag")
+                        selectedMealType = nutritionDashboardState.selectedMealType,
+                        loggedMeals = nutritionDashboardState.filteredMeals,
+                        remainingCalories = nutritionDashboardState.totals.remainingCalories,
+                        overTargetCalories = nutritionDashboardState.totals.overTargetCalories,
+                        onAddMealClick = {
+                            mealBeingEdited = null
+                            prefillRecipe = null
+                            dialogInitialMealType = nutritionDashboardState.selectedMealType
+                            showMealDialog = true
+                        },
+                        onEditMealClick = { meal ->
+                            mealBeingEdited = meal
+                            prefillRecipe = null
+                            dialogInitialMealType = meal.mealType
+                            showMealDialog = true
+                        },
+                        onDeleteMealClick = { meal ->
+                            nutritionViewModel.deleteMeal(meal.id)
+                            notify("Removed \"${meal.name}\"")
+                        },
+                        onEditGoalsClick = {
+                            showEditGoalsDialog = true
+                        },
+                        waterConsumedMl = nutritionDashboardState.waterConsumedMl,
+                        waterTargetMl = nutritionDashboardState.waterTargetMl,
+                        canUndoWater = nutritionDashboardState.canUndoWater,
+                        onQuickAddWater = { amountMl ->
+                            nutritionViewModel.addWater(amountMl)
+                            notify("Added $amountMl ml water")
+                        },
+                        onCustomWaterClick = {
+                            showCustomWaterDialog = true
+                        },
+                        onUndoWaterClick = {
+                            nutritionViewModel.undoLastWaterEntry()
+                            notify("Undid last water entry")
                         }
                     )
                 }
@@ -152,16 +243,27 @@ fun Nutri(
                 NutriDestination.Plan -> {
                     PlanYourDayScreen(
                         uiState = planState,
-                        onSelectCategory = repository::selectPlanCategory,
-                        onSelectViewMode = repository::selectPlanViewMode,
-                        onSelectCalendarDay = repository::selectCalendarDay,
-                        onPreviousDay = { repository.shiftPlanDate(-1) },
-                        onNextDay = { repository.shiftPlanDate(1) },
+                        onSelectCategory = planViewModel::selectCategory,
+                        onSelectViewMode = planViewModel::selectViewMode,
+                        onSelectCalendarDay = planViewModel::selectCalendarDay,
+                        onPreviousDay = { planViewModel.shiftDate(-1) },
+                        onNextDay = { planViewModel.shiftDate(1) },
                         onAutoPlanClick = {
                             activeDestinationName = NutriDestination.AutoPlan.name
                         },
-                        onAddAgendaClick = { showAddAgendaDialog = true },
-                        onToggleAgendaItem = repository::toggleAgendaCompleted
+                        onAddAgendaClick = {
+                            itemBeingEdited = null
+                            showAddAgendaDialog = true
+                        },
+                        onToggleAgendaItem = planViewModel::toggleAgendaCompleted,
+                        onEditAgendaItem = { itemId ->
+                            val item = planDashboardState.rawItemsForDay.firstOrNull { it.id == itemId }
+                            if (item != null) {
+                                itemBeingEdited = item
+                                showAddAgendaDialog = true
+                            }
+                        },
+                        onDeleteAgendaItem = planViewModel::deleteAgendaItem
                     )
                 }
 
@@ -232,22 +334,112 @@ fun Nutri(
         )
     }
 
-    if (showAddAgendaDialog) {
-        AddAgendaDialog(
-            initialCategory = planState.selectedCategory,
-            onDismiss = { showAddAgendaDialog = false },
-            onSave = { category, typeLabel, title, time ->
-                repository.addAgendaItem(
-                    AgendaItem(
-                        id = UUID.randomUUID().toString(),
-                        category = category,
-                        typeLabel = typeLabel.ifBlank { category.label },
-                        title = title.trim(),
-                        timeLabel = time.ifBlank { null }
+    if (showMealDialog) {
+        MealEntryDialog(
+            initialMeal = mealBeingEdited,
+            initialMealType = dialogInitialMealType,
+            prefillRecipe = prefillRecipe,
+            onDismiss = {
+                showMealDialog = false
+                mealBeingEdited = null
+                prefillRecipe = null
+            },
+            onSave = { name, mealType, servingSize, calories, protein, carbs, fat ->
+                val existing = mealBeingEdited
+                if (existing != null) {
+                    nutritionViewModel.updateMeal(
+                        existing.copy(
+                            name = name,
+                            mealType = mealType,
+                            servingSize = servingSize,
+                            calories = calories,
+                            proteinGrams = protein,
+                            carbsGrams = carbs,
+                            fatGrams = fat
+                        )
                     )
+                    notify("Updated \"$name\"")
+                } else {
+                    nutritionViewModel.addMeal(
+                        name = name,
+                        mealType = mealType,
+                        servingSize = servingSize,
+                        calories = calories,
+                        proteinGrams = protein,
+                        carbsGrams = carbs,
+                        fatGrams = fat
+                    )
+                    notify("Logged \"$name\"")
+                }
+                showMealDialog = false
+                mealBeingEdited = null
+                prefillRecipe = null
+            }
+        )
+    }
+
+    if (showEditGoalsDialog) {
+        EditGoalsDialog(
+            currentGoal = nutritionDashboardState.activeGoal,
+            onDismiss = { showEditGoalsDialog = false },
+            onSave = { calories, protein, carbs, fat, hydration ->
+                nutritionViewModel.saveGoal(
+                    caloriesTarget = calories,
+                    proteinTargetGrams = protein,
+                    carbsTargetGrams = carbs,
+                    fatTargetGrams = fat,
+                    hydrationTargetMl = hydration
                 )
+                showEditGoalsDialog = false
+                notify("Daily targets updated")
+            }
+        )
+    }
+
+    if (showCustomWaterDialog) {
+        CustomWaterDialog(
+            onDismiss = { showCustomWaterDialog = false },
+            onAdd = { amountMl ->
+                nutritionViewModel.addWater(amountMl)
+                showCustomWaterDialog = false
+                notify("Added $amountMl ml water")
+            }
+        )
+    }
+
+    if (showAddAgendaDialog) {
+        val editing = itemBeingEdited
+        AddAgendaDialog(
+            initialItem = editing,
+            initialCategory = planState.selectedCategory,
+            onDismiss = {
                 showAddAgendaDialog = false
-                notify("Added \"$title\" to Agenda")
+                itemBeingEdited = null
+            },
+            onSave = { category, typeLabel, title, timeText, durationMinutes ->
+                if (editing != null) {
+                    planViewModel.updateAgendaItem(
+                        existing = editing,
+                        category = category,
+                        typeLabel = typeLabel,
+                        title = title,
+                        timeText = timeText,
+                        durationMinutes = durationMinutes,
+                        notes = editing.notes
+                    )
+                    notify("Updated \"$title\"")
+                } else {
+                    planViewModel.addAgendaItem(
+                        category = category,
+                        typeLabel = typeLabel,
+                        title = title,
+                        timeText = timeText,
+                        durationMinutes = durationMinutes
+                    )
+                    notify("Added \"$title\" to Agenda")
+                }
+                showAddAgendaDialog = false
+                itemBeingEdited = null
             }
         )
     }
@@ -269,14 +461,30 @@ fun Nutri(
 
 @Composable
 private fun AddAgendaDialog(
+    initialItem: AgendaItemEntity?,
     initialCategory: PlanCategory,
     onDismiss: () -> Unit,
-    onSave: (PlanCategory, String, String, String) -> Unit
+    onSave: (PlanCategory, String, String, String, Int?) -> Unit
 ) {
-    var category by remember { mutableStateOf(initialCategory) }
-    var typeLabel by remember { mutableStateOf(if (initialCategory == PlanCategory.Workout) "Strength" else "Snack") }
-    var title by remember { mutableStateOf("") }
-    var time by remember { mutableStateOf("04:30 PM") }
+    val isEditing = initialItem != null
+    var category by remember(initialItem, initialCategory) {
+        mutableStateOf(initialItem?.category ?: initialCategory)
+    }
+    var typeLabel by remember(initialItem) {
+        mutableStateOf(initialItem?.typeLabel ?: if (initialCategory == PlanCategory.Workout) "Strength" else "Snack")
+    }
+    var title by remember(initialItem) {
+        mutableStateOf(initialItem?.title.orEmpty())
+    }
+    var time by remember(initialItem) {
+        mutableStateOf(formatMinutesToTimeLabel(initialItem?.timeMinutesOfDay) ?: "04:30 PM")
+    }
+    var durationText by remember(initialItem) {
+        mutableStateOf(initialItem?.durationMinutes?.toString().orEmpty())
+    }
+
+    val durationMinutes = durationText.toIntOrNull()
+    val canSave = title.isNotBlank()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -284,19 +492,27 @@ private fun AddAgendaDialog(
         containerColor = Color.White,
         title = {
             Text(
-                text = "Add Agenda Item",
+                text = if (isEditing) "Edit Agenda Item" else "Add Agenda Item",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     PlanCategory.entries.forEach { option ->
                         FilterChip(
                             selected = category == option,
                             onClick = {
                                 category = option
-                                typeLabel = if (option == PlanCategory.Workout) "Strength" else "Meal"
+                                if (!isEditing) {
+                                    typeLabel = if (option == PlanCategory.Workout) "Strength" else "Meal"
+                                }
                             },
                             label = { Text(option.label) },
                             colors = FilterChipDefaults.filterChipColors(
@@ -324,7 +540,16 @@ private fun AddAgendaDialog(
                 OutlinedTextField(
                     value = time,
                     onValueChange = { time = it },
-                    label = { Text("Time (optional)") },
+                    label = { Text("Time (optional, e.g. 04:30 PM)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = durationText,
+                    onValueChange = { text -> durationText = text.filter(Char::isDigit) },
+                    label = { Text("Duration in minutes (optional)") },
+                    placeholder = { Text("e.g. 30") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -332,12 +557,20 @@ private fun AddAgendaDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSave(category, typeLabel, title, time) },
-                enabled = title.isNotBlank(),
+                onClick = {
+                    onSave(
+                        category,
+                        typeLabel.trim().ifEmpty { category.label },
+                        title.trim(),
+                        time.trim(),
+                        durationMinutes
+                    )
+                },
+                enabled = canSave,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = NutriOrange)
             ) {
-                Text("Add", color = Color.White)
+                Text(if (isEditing) "Save" else "Add", color = Color.White)
             }
         },
         dismissButton = {

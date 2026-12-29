@@ -1,26 +1,24 @@
 package com.example.nutri.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -34,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +47,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.nutri.data.local.entity.MealEntity
 import com.example.nutri.data.model.DayStripItem
-import com.example.nutri.data.model.FastingState
 import com.example.nutri.data.model.MacroProgress
 import com.example.nutri.data.model.MealFilterChipData
 import com.example.nutri.data.model.MealType
@@ -60,11 +57,11 @@ import com.example.nutri.data.model.RecipePreview
 import com.example.nutri.data.repository.NutriSampleData
 import com.example.nutri.ui.components.NutriAvatar
 import com.example.nutri.ui.components.NutriCard
-import com.example.nutri.ui.components.NutriFastingRing
 import com.example.nutri.ui.components.NutriProgressRing
 import com.example.nutri.ui.components.NutriRecipeBowlArt
 import com.example.nutri.ui.icons.NutriIcons
 import com.example.nutri.ui.theme.TABULAR_NUMS
+import com.example.nutri.ui.theme.NutriBlue
 import com.example.nutri.ui.theme.NutriBorder
 import com.example.nutri.ui.theme.NutriCanvas
 import com.example.nutri.ui.theme.NutriDivider
@@ -72,8 +69,11 @@ import com.example.nutri.ui.theme.NutriNumericStyles
 import com.example.nutri.ui.theme.NutriOrange
 import com.example.nutri.ui.theme.NutriOrangeSoft
 import com.example.nutri.ui.theme.NutriOrangeTrack
+import com.example.nutri.ui.theme.NutriRose
+import com.example.nutri.ui.theme.NutriSkyBlue
 import com.example.nutri.ui.theme.NutriSurface
 import com.example.nutri.ui.theme.NutriSurfaceElevated
+import com.example.nutri.ui.theme.NutriSurfaceMuted
 import com.example.nutri.ui.theme.NutriTextPrimary
 import com.example.nutri.ui.theme.NutriTextSecondary
 import com.example.nutri.ui.theme.NutriTextTertiary
@@ -87,28 +87,42 @@ fun NutritionScreen(
     onSelectDay: (String) -> Unit,
     onSelectMeal: (MealType) -> Unit,
     onToggleMealCompleted: (MealType) -> Unit,
-    onToggleFastingPaused: () -> Unit,
     onRecipeClick: (RecipePreview) -> Unit,
     onAvatarClick: () -> Unit,
-    onCartClick: () -> Unit,
     modifier: Modifier = Modifier,
-    bottomContentPadding: Dp = 108.dp
+    bottomContentPadding: Dp = 108.dp,
+    selectedMealType: MealType = MealType.Lunch,
+    loggedMeals: List<MealEntity> = emptyList(),
+    remainingCalories: Int = (uiState.targetCalories - uiState.consumedCalories).coerceAtLeast(0),
+    overTargetCalories: Int = (uiState.consumedCalories - uiState.targetCalories).coerceAtLeast(0),
+    onAddMealClick: () -> Unit = {},
+    onEditMealClick: (MealEntity) -> Unit = {},
+    onDeleteMealClick: (MealEntity) -> Unit = {},
+    onEditGoalsClick: () -> Unit = {},
+    waterConsumedMl: Int = 0,
+    waterTargetMl: Int = 2500,
+    canUndoWater: Boolean = false,
+    onQuickAddWater: (Int) -> Unit = {},
+    onCustomWaterClick: () -> Unit = {},
+    onUndoWaterClick: () -> Unit = {}
 ) {
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(NutriCanvas)
-    ) {
-        val screenWidth = maxWidth
-        val horizontalPadding = when {
+    val configuration = LocalConfiguration.current
+    val screenWidth = configuration.screenWidthDp.dp
+    val horizontalPadding = remember(screenWidth) {
+        when {
             screenWidth < 360.dp -> 14.dp
             screenWidth > 600.dp -> 28.dp
             else -> 18.dp
         }
-        val contentWidth = (screenWidth - horizontalPadding * 2).coerceAtLeast(240.dp)
-        // Fasting card occupies ~60-62% of available width so the Recipe card peeks invitingly.
-        val fastingCardWidth = (contentWidth * 0.62f).coerceIn(200.dp, 310.dp)
-        val recipeCardWidth = (contentWidth * 0.56f).coerceIn(185.dp, 280.dp)
+    }
+    val contentWidth = (screenWidth - horizontalPadding * 2).coerceAtLeast(240.dp)
+    val recipeCardWidth = (contentWidth * 0.68f).coerceIn(210.dp, 300.dp)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(NutriCanvas)
+    ) {
 
         LazyColumn(
             modifier = Modifier
@@ -123,9 +137,8 @@ fun NutritionScreen(
             item(key = "header") {
                 NutritionTopBar(
                     displayName = uiState.userDisplayName,
-                    cartCount = uiState.cartCount,
                     onAvatarClick = onAvatarClick,
-                    onCartClick = onCartClick,
+                    onEditGoalsClick = onEditGoalsClick,
                     modifier = Modifier.padding(horizontal = horizontalPadding)
                 )
             }
@@ -152,7 +165,53 @@ fun NutritionScreen(
                     consumedCalories = uiState.consumedCalories,
                     targetCalories = uiState.targetCalories,
                     goalPercent = uiState.calorieGoalPercent,
+                    remainingCalories = remainingCalories,
+                    overTargetCalories = overTargetCalories,
                     macros = uiState.macros,
+                    modifier = Modifier.padding(horizontal = horizontalPadding)
+                )
+            }
+
+            item(key = "logged_meals_header") {
+                LoggedMealsHeader(
+                    mealType = selectedMealType,
+                    onAddMealClick = onAddMealClick,
+                    modifier = Modifier.padding(horizontal = horizontalPadding)
+                )
+            }
+
+            if (loggedMeals.isEmpty()) {
+                item(key = "logged_meals_empty") {
+                    EmptyLoggedMealCard(
+                        mealType = selectedMealType,
+                        onAddMealClick = onAddMealClick,
+                        modifier = Modifier.padding(horizontal = horizontalPadding)
+                    )
+                }
+            } else {
+                items(
+                    items = loggedMeals,
+                    key = { "meal_${it.id}" }
+                ) { meal ->
+                    val onEdit = remember(meal.id, onEditMealClick) { { onEditMealClick(meal) } }
+                    val onDelete = remember(meal.id, onDeleteMealClick) { { onDeleteMealClick(meal) } }
+                    LoggedMealRow(
+                        meal = meal,
+                        onEditClick = onEdit,
+                        onDeleteClick = onDelete,
+                        modifier = Modifier.padding(horizontal = horizontalPadding)
+                    )
+                }
+            }
+
+            item(key = "hydration_card") {
+                HydrationCard(
+                    consumedMl = waterConsumedMl,
+                    targetMl = waterTargetMl,
+                    canUndo = canUndoWater,
+                    onQuickAdd = onQuickAddWater,
+                    onCustomClick = onCustomWaterClick,
+                    onUndoClick = onUndoWaterClick,
                     modifier = Modifier.padding(horizontal = horizontalPadding)
                 )
             }
@@ -162,14 +221,6 @@ fun NutritionScreen(
                     contentPadding = PaddingValues(horizontal = horizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item(key = "fasting_card") {
-                        FastingCard(
-                            fasting = uiState.fasting,
-                            onTogglePause = onToggleFastingPaused,
-                            modifier = Modifier.width(fastingCardWidth)
-                        )
-                    }
-
                     items(items = uiState.recipes, key = { it.id }) { recipe ->
                         RecipePreviewCard(
                             recipe = recipe,
@@ -186,9 +237,8 @@ fun NutritionScreen(
 @Composable
 private fun NutritionTopBar(
     displayName: String,
-    cartCount: Int,
     onAvatarClick: () -> Unit,
-    onCartClick: () -> Unit,
+    onEditGoalsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -223,54 +273,33 @@ private fun NutritionTopBar(
             overflow = TextOverflow.Ellipsis
         )
 
-        Box(
+        Surface(
             modifier = Modifier
-                .size(48.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onCartClick),
-            contentAlignment = Alignment.Center
+                .clickable(onClick = onEditGoalsClick),
+            shape = CircleShape,
+            color = NutriOrangeSoft
         ) {
-            Box(
-                modifier = Modifier.size(46.dp),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Surface(
-                    modifier = Modifier.size(40.dp),
-                    shape = CircleShape,
-                    color = NutriSurface,
-                    border = BorderStroke(1.dp, NutriBorder)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = NutriIcons.Basket,
-                            contentDescription = "Meal bag",
-                            tint = NutriTextPrimary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-
-                if (cartCount > 0) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = (-1).dp, y = 1.dp)
-                            .size(18.dp)
-                            .background(NutriOrange, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (cartCount > 9) "9+" else cartCount.toString(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                fontFeatureSettings = TABULAR_NUMS
-                            ),
-                            maxLines = 1
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = NutriIcons.EditPencil,
+                    contentDescription = "Edit goals",
+                    tint = NutriOrange,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = "Goals",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NutriOrange
+                    ),
+                    maxLines = 1
+                )
             }
         }
     }
@@ -288,15 +317,10 @@ private fun NutritionWeekStrip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         days.forEach { day ->
-            val containerColor by animateColorAsState(
-                targetValue = if (day.isSelected) NutriSurface else Color.Transparent,
-                label = "dayBg"
-            )
-            val borderColor by animateColorAsState(
-                targetValue = if (day.isSelected) NutriBorder else Color.Transparent,
-                label = "dayBorder"
-            )
+            val containerColor = if (day.isSelected) NutriSurface else Color.Transparent
+            val borderColor = if (day.isSelected) NutriBorder else Color.Transparent
 
+            val onDayClick = remember(day.id, onSelectDay) { { onSelectDay(day.id) } }
             Surface(
                 modifier = Modifier
                     .weight(1f)
@@ -304,12 +328,13 @@ private fun NutritionWeekStrip(
                     .clip(RoundedCornerShape(14.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onSelectDay(day.id) },
+                        indication = null,
+                        onClick = onDayClick
+                    ),
                 shape = RoundedCornerShape(14.dp),
                 color = containerColor,
                 border = BorderStroke(1.dp, borderColor),
-                shadowElevation = if (day.isSelected) 2.dp else 0.dp
+                shadowElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -352,62 +377,55 @@ private fun MealFilterChipRow(
     onToggleMealCompleted: (MealType) -> Unit,
     horizontalPadding: Dp
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = horizontalPadding),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = horizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(items = chips, key = { it.mealType.name }) { chip ->
-            val bgColor by animateColorAsState(
-                targetValue = if (chip.isSelected) NutriSurface else Color(0xFFF0F1F4),
-                label = "chipBg"
-            )
-            val borderColor by animateColorAsState(
-                targetValue = if (chip.isSelected) NutriOrange.copy(alpha = 0.35f) else NutriBorder,
-                label = "chipBorder"
-            )
-            val textColor by animateColorAsState(
-                targetValue = if (chip.isSelected) NutriOrange else NutriTextSecondary,
-                label = "chipText"
-            )
+        chips.forEach { chip ->
+            val bgColor = if (chip.isSelected) NutriSurface else Color(0xFFF0F1F4)
+            val borderColor = if (chip.isSelected) NutriOrange.copy(alpha = 0.35f) else NutriBorder
+            val textColor = if (chip.isSelected) NutriOrange else NutriTextSecondary
 
-            Box(
+            val onClick = remember(chip.mealType, chip.isSelected, onSelectMeal, onToggleMealCompleted) {
+                {
+                    if (chip.isSelected) onToggleMealCompleted(chip.mealType)
+                    else onSelectMeal(chip.mealType)
+                }
+            }
+
+            Surface(
                 modifier = Modifier
                     .height(48.dp)
                     .clip(CircleShape)
-                    .clickable {
-                        if (chip.isSelected) onToggleMealCompleted(chip.mealType)
-                        else onSelectMeal(chip.mealType)
-                    },
-                contentAlignment = Alignment.Center
+                    .clickable(onClick = onClick),
+                shape = CircleShape,
+                color = bgColor,
+                border = BorderStroke(1.dp, borderColor)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = bgColor,
-                    border = BorderStroke(1.dp, borderColor),
-                    shadowElevation = if (chip.isSelected) 1.dp else 0.dp
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = chip.mealType.label,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 13.sp,
-                                fontWeight = if (chip.isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = textColor
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            imageVector = if (chip.isCompleted) NutriIcons.CheckCircle else NutriIcons.CloseCircle,
-                            contentDescription = if (chip.isCompleted) "Completed" else "Pending",
-                            tint = if (chip.isCompleted) NutriOrange else NutriTextTertiary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
+                    Text(
+                        text = chip.mealType.label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 13.sp,
+                            fontWeight = if (chip.isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = textColor
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Icon(
+                        imageVector = if (chip.isCompleted) NutriIcons.CheckCircle else NutriIcons.CloseCircle,
+                        contentDescription = if (chip.isCompleted) "Completed" else "Pending",
+                        tint = if (chip.isCompleted) NutriOrange else NutriTextTertiary,
+                        modifier = Modifier.size(15.dp)
+                    )
                 }
             }
         }
@@ -419,6 +437,8 @@ private fun TodaysNutritionCard(
     consumedCalories: Int,
     targetCalories: Int,
     goalPercent: Int,
+    remainingCalories: Int,
+    overTargetCalories: Int,
     macros: List<MacroProgress>,
     modifier: Modifier = Modifier
 ) {
@@ -457,25 +477,37 @@ private fun TodaysNutritionCard(
                             SpanStyle(
                                 fontSize = 34.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = NutriTextPrimary,
-                                fontFeatureSettings = TABULAR_NUMS,
-                                letterSpacing = (-0.8).sp
+                                color = NutriTextPrimary
                             )
                         ) {
                             append(formatter.format(consumedCalories))
                         }
-                        append(" ")
                         withStyle(
                             SpanStyle(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Normal,
-                                color = NutriTextSecondary,
-                                fontFeatureSettings = TABULAR_NUMS
+                                color = NutriTextSecondary
                             )
                         ) {
-                            append("/${formatter.format(targetCalories)}kcal")
+                            append(" / ${formatter.format(targetCalories)} kcal")
                         }
                     },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (overTargetCalories > 0) {
+                        "${formatter.format(overTargetCalories)} kcal over target"
+                    } else {
+                        "${formatter.format(remainingCalories)} kcal remaining"
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (overTargetCalories > 0) NutriRose else NutriTextSecondary,
+                        fontFeatureSettings = TABULAR_NUMS
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -576,102 +608,367 @@ private fun MacroColumn(
                 .clip(CircleShape)
                 .background(NutriOrangeTrack)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(macro.progress.coerceAtLeast(0.08f))
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(macro.accentColor)
-            )
+            if (macro.progress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(macro.progress.coerceIn(0f, 1f))
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(macro.accentColor)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun FastingCard(
-    fasting: FastingState,
-    onTogglePause: () -> Unit,
+private fun LoggedMealsHeader(
+    mealType: MealType,
+    onAddMealClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "${mealType.label} Log",
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = NutriTextPrimary
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Surface(
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onAddMealClick),
+            shape = CircleShape,
+            color = NutriOrange
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = NutriIcons.PlusCircle,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = "Log meal",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyLoggedMealCard(
+    mealType: MealType,
+    onAddMealClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     NutriCard(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        borderColor = NutriBorder,
+        shadowElevation = 0.dp,
+        contentPadding = PaddingValues(16.dp),
+        onClick = onAddMealClick
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(38.dp),
+                shape = CircleShape,
+                color = NutriOrangeSoft
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = NutriIcons.Utensils,
+                        contentDescription = null,
+                        tint = NutriOrange,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "No ${mealType.label.lowercase(Locale.ENGLISH)} logged yet",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = NutriTextPrimary
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Tap to add your first entry for this day",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = NutriTextSecondary
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoggedMealRow(
+    meal: MealEntity,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NutriCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        borderColor = NutriBorder,
+        shadowElevation = 0.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        onClick = onEditClick
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
+            ) {
+                Text(
+                    text = meal.name,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = NutriTextPrimary
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${meal.servingSize} • P ${meal.proteinGrams}g  C ${meal.carbsGrams}g  F ${meal.fatGrams}g",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        color = NutriTextSecondary,
+                        fontFeatureSettings = TABULAR_NUMS
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "${meal.calories} kcal",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NutriOrange,
+                        fontFeatureSettings = TABULAR_NUMS
+                    ),
+                    maxLines = 1
+                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDeleteClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = NutriIcons.CloseCircle,
+                        contentDescription = "Delete ${meal.name}",
+                        tint = NutriTextTertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HydrationCard(
+    consumedMl: Int,
+    targetMl: Int,
+    canUndo: Boolean,
+    onQuickAdd: (Int) -> Unit,
+    onCustomClick: () -> Unit,
+    onUndoClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val formatter = NumberFormat.getNumberInstance(Locale.US)
+    val progress = if (targetMl > 0) (consumedMl.toFloat() / targetMl).coerceIn(0f, 1f) else 0f
+    val percent = if (targetMl > 0) ((consumedMl.toFloat() / targetMl) * 100f).toInt() else 0
+
+    NutriCard(
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
         borderColor = NutriBorder,
-        contentPadding = PaddingValues(18.dp),
-        onClick = onTogglePause
+        contentPadding = PaddingValues(18.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = fasting.title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = NutriTextPrimary
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Hydration",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = NutriTextSecondary
+                    ),
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(
+                            SpanStyle(
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NutriTextPrimary
+                            )
+                        ) {
+                            append(formatter.format(consumedMl))
+                        }
+                        withStyle(
+                            SpanStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = NutriTextSecondary
+                            )
+                        ) {
+                            append(" / ${formatter.format(targetMl)} ml")
+                        }
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            NutriFastingRing(
-                progress = fasting.progress,
-                isPaused = fasting.isPaused,
-                modifier = Modifier
-                    .fillMaxWidth(0.84f)
-                    .widthIn(max = 178.dp)
-                    .aspectRatio(1f)
+            Surface(
+                shape = CircleShape,
+                color = NutriSkyBlue
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "$percent%",
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NutriBlue,
+                        fontFeatureSettings = TABULAR_NUMS
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(NutriOrangeTrack)
+        ) {
+            if (progress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .height(8.dp)
+                        .clip(CircleShape)
+                        .background(NutriBlue)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            WaterActionPill(label = "+250 ml", onClick = { onQuickAdd(250) })
+            WaterActionPill(label = "+500 ml", onClick = { onQuickAdd(500) })
+            WaterActionPill(label = "Custom", onClick = onCustomClick)
+            Spacer(modifier = Modifier.weight(1f))
+            if (canUndo) {
+                Surface(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onUndoClick),
+                    shape = CircleShape,
+                    color = NutriSurfaceMuted
+                ) {
                     Text(
-                        text = if (fasting.isPaused) "Paused" else fasting.subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 12.sp,
+                        text = "Undo",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = NutriTextSecondary
                         ),
                         maxLines = 1
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(
-                                SpanStyle(
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = NutriTextPrimary,
-                                    fontFeatureSettings = TABULAR_NUMS
-                                )
-                            ) {
-                                append(fasting.remainingHours)
-                            }
-                            withStyle(
-                                SpanStyle(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = NutriTextSecondary
-                                )
-                            ) {
-                                append(" ${fasting.unitLabel}")
-                            }
-                        },
-                        maxLines = 1
-                    )
                 }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = if (fasting.isPaused) "Tap to resume timer" else "Tap to pause fast",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.sp,
-                    color = NutriTextTertiary
-                ),
-                maxLines = 1
-            )
         }
+    }
+}
+
+@Composable
+private fun WaterActionPill(
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        shape = CircleShape,
+        color = NutriSkyBlue
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = NutriBlue
+            ),
+            maxLines = 1
+        )
     }
 }
 
@@ -688,17 +985,19 @@ private fun RecipePreviewCard(
         contentPadding = PaddingValues(16.dp),
         onClick = onClick
     ) {
+        val gradientBrush = remember(recipe.accentTint) {
+            Brush.linearGradient(
+                colors = listOf(recipe.accentTint, NutriSurfaceElevated)
+            )
+        }
+
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(108.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(
-                        brush = Brush.linearGradient(
-                            colors = listOf(recipe.accentTint, NutriSurfaceElevated)
-                        )
-                    ),
+                    .background(brush = gradientBrush),
                 contentAlignment = Alignment.Center
             ) {
                 NutriRecipeBowlArt(
@@ -823,53 +1122,51 @@ private fun NutritionScreenStandardPreview() {
             onSelectDay = {},
             onSelectMeal = {},
             onToggleMealCompleted = {},
-            onToggleFastingPaused = {},
             onRecipeClick = {},
-            onAvatarClick = {},
-            onCartClick = {}
+            onAvatarClick = {}
         )
     }
 }
 
-@Preview(
-    name = "Nutrition — Compact Phone",
-    device = "spec:width=340dp,height=740dp,dpi=420",
-    showSystemUi = false
-)
-@Composable
-private fun NutritionScreenCompactPreview() {
-    NutriTheme {
-        NutritionScreen(
-            uiState = NutriSampleData.nutrition,
-            onSelectDay = {},
-            onSelectMeal = {},
-            onToggleMealCompleted = {},
-            onToggleFastingPaused = {},
-            onRecipeClick = {},
-            onAvatarClick = {},
-            onCartClick = {}
-        )
-    }
-}
-
-@Preview(
-    name = "Nutrition — Large Font Scale",
-    device = "spec:width=411dp,height=891dp,dpi=420",
-    fontScale = 1.3f,
-    showSystemUi = false
-)
-@Composable
-private fun NutritionScreenLargeFontPreview() {
-    NutriTheme {
-        NutritionScreen(
-            uiState = NutriSampleData.nutrition,
-            onSelectDay = {},
-            onSelectMeal = {},
-            onToggleMealCompleted = {},
-            onToggleFastingPaused = {},
-            onRecipeClick = {},
-            onAvatarClick = {},
-            onCartClick = {}
-        )
-    }
-}
+//@Preview(
+//    name = "Nutrition — Compact Phone",
+//    device = "spec:width=340dp,height=740dp,dpi=420",
+//    showSystemUi = false
+//)
+//@Composable
+//private fun NutritionScreenCompactPreview() {
+//    NutriTheme {
+//        NutritionScreen(
+//            uiState = NutriSampleData.nutrition,
+//            onSelectDay = {},
+//            onSelectMeal = {},
+//            onToggleMealCompleted = {},
+//            onToggleFastingPaused = {},
+//            onRecipeClick = {},
+//            onAvatarClick = {},
+//            onCartClick = {}
+//        )
+//    }
+//}
+//
+//@Preview(
+//    name = "Nutrition — Large Font Scale",
+//    device = "spec:width=411dp,height=891dp,dpi=420",
+//    fontScale = 1.3f,
+//    showSystemUi = false
+//)
+//@Composable
+//private fun NutritionScreenLargeFontPreview() {
+//    NutriTheme {
+//        NutritionScreen(
+//            uiState = NutriSampleData.nutrition,
+//            onSelectDay = {},
+//            onSelectMeal = {},
+//            onToggleMealCompleted = {},
+//            onToggleFastingPaused = {},
+//            onRecipeClick = {},
+//            onAvatarClick = {},
+//            onCartClick = {}
+//        )
+//    }
+//}
