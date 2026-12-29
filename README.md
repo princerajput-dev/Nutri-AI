@@ -1,112 +1,90 @@
-# Nutri Ai
+# Nutri
 
-Nutri Ai is an Android app concept for tracking nutrition, fasting, and daily wellness plans. It is built with Kotlin and Jetpack Compose, with a light-first glassmorphic visual style.
+A Kotlin and Jetpack Compose Android app for exploring nutrition tracking, fasting, and daily wellness planning.
 
-> **Project status:** Nutri is an Android prototype. Some local data flows use Room-backed repositories, while the broader screen experience still includes in-memory sample state. There is no production account service or cloud backend.
+![Nutrition screen preview](app/src/main/res/drawable/screen_nutrition.png)
 
-## Preview
+> **Project status:** Nutri is an active prototype. Selected meal, goal, water, and agenda data use local Room repositories. Several screens still use in-memory sample state. Authentication, cloud sync, and production AI services are not configured.
 
-![Nutrition screen](app/src/main/res/drawable/screen_nutrition.png)
+## What’s inside
 
-## Features
+- Nutrition overview with calories, macros, and meal experiences
+- Fasting progress UI
+- Daily agenda and Auto Plan flows
+- Insights, profile, and settings screens
+- Material 3 styling with a custom light glass visual system
 
-- **Nutrition tracking:** daily calorie and macronutrient summaries, meal entries, and recipes.
-- **Fasting:** fasting status and progress information.
-- **Plan your day:** a daily agenda for organizing activities.
-- **Auto Plan:** focus choices and suggested items that can be applied to a plan.
-- **Insights:** wellness summaries with selectable time ranges.
-- **Profile and settings:** profile, device, premium, and settings screens.
+## Built with
 
-The current screens are backed by sample data. Account, settings, and backend integrations are not fully implemented.
+- Kotlin
+- Jetpack Compose and Material 3
+- AndroidX Lifecycle and ViewModel
+- Room for selected local data
+- Gradle Kotlin DSL and the Gradle wrapper
 
-## Tech Stack
+## Run locally
 
-<p>
-  <img src="https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin">
-  <img src="https://img.shields.io/badge/Jetpack%20Compose-UI-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
-  <img src="https://img.shields.io/badge/Material%203-Design-6750A4?style=flat-square&logo=materialdesign&logoColor=white" alt="Material 3">
-  <img src="https://img.shields.io/badge/Android%20Gradle%20Plugin-9.5.3-3DDC84?style=flat-square&logo=android&logoColor=white" alt="AGP">
-  <img src="https://img.shields.io/badge/JDK-25-007396?style=flat-square&logo=openjdk&logoColor=white" alt="JDK">
-</p>
+### Requirements
 
-> **Note:** This project focuses on a high-fidelity **Jetpack Compose UI/UX implementation**. It includes Room-backed local repositories for selected data and in-memory sample state for broader screens. Firebase Authentication, cloud sync, and AI integrations are not configured as production services.
+- Android Studio with Android SDK Platform 37
+- JDK 25
+- Android 9 (API 28) or newer device or emulator
 
-- **UI Framework:** Kotlin & Jetpack Compose (Declarative UI)
-- **Design System:** Material 3 with custom glassmorphic theme tokens
-- **Architecture:** MVVM with reactive `StateFlow` and Repository pattern
-- **Build System:** Android Gradle Plugin **9.5.3**, Gradle **9.6.0**
-- **Compatibility:** Java source/target **11**, JDK **25**
-
-## Requirements
-
-- Android Studio with Android SDK Platform **37** installed
-- JDK **25**
-- An Android device or emulator running Android **9 (API 28)** or newer
-
-The project uses the Gradle wrapper, so a separate Gradle installation is not required.
-
-## Build and Run
-
-From the project root in PowerShell:
+Open the project root in Android Studio and let Gradle sync. To build from PowerShell:
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
 ```
 
-To install and launch on a connected device or running emulator:
+Install the debug app on a connected device or running emulator:
 
 ```powershell
 .\gradlew.bat :app:installDebug
 ```
 
-You can also open the project root in Android Studio, allow Gradle sync to finish, and run the `app` configuration.
+## Checks
 
-## Tests
-
-Run the local unit tests with:
+Run local unit tests:
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-Run instrumented tests on a connected device or emulator with:
+Run instrumented tests with a connected device or emulator:
 
 ```powershell
 .\gradlew.bat :app:connectedDebugAndroidTest
 ```
 
-The checked-in tests are starter examples; feature-specific test coverage has not been added yet.
-
-## Project Structure
+## Project layout
 
 ```text
 app/src/main/java/com/example/nutri/
 ├── data/
-│   ├── local/          # Room database, entities, DAOs, and converters
-│   ├── model/          # UI and domain-shaped data models
-│   └── repository/     # Local repositories and sample UI-state repository
+│   ├── local/       Room database, entities, DAOs, and converters
+│   ├── model/       App data models
+│   └── repository/  Local repositories and sample UI state
 ├── ui/
-│   ├── components/     # Shared Compose components
-│   ├── navigation/     # Navigation-related UI
-│   ├── screens/        # Nutrition, planning, insights, profile, and other screens
-│   └── theme/          # Compose theme and styling
-└── MainActivity.kt     # App entry point
+│   ├── components/  Shared Compose components
+│   ├── navigation/  App navigation UI
+│   ├── screens/     Feature screens
+│   ├── theme/       Colors, typography, and theme
+│   └── viewmodel/   Screen state and actions
+├── MainActivity.kt
+└── NutriApplication.kt
 ```
 
-## Design System
+The app uses a small application container to provide Room-backed repositories. The broader screen repository also has a sample in-memory implementation; see [the architecture guide](docs/architecture.md) for how these paths fit together.
 
-See [design.md](design.md) for the full color palette, typography, surfaces, gradients, blur, and elevation specifications.
+## Project guides
 
-## Contributing and project policies
+- [Design system](design.md)
+- [Architecture and data flow](docs/architecture.md)
+- [Contributing](CONTRIBUTION.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
 
-See [CONTRIBUTION.md](CONTRIBUTION.md) for setup and pull request guidance, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations, and [SECURITY.md](SECURITY.md) for private vulnerability reporting. Project guides are in [docs/](docs/README.md); changes are tracked in [CHANGELOG.md](CHANGELOG.md). Nutri is licensed under the [MIT License](LICENSE).
+## License
 
-## App Configuration
-
-| Setting | Value |
-| --- | --- |
-| Application ID | `com.example.nutri` |
-| Minimum Android version | Android 9 (API 28) |
-| Compile / target SDK | 37 / 37 |
-| App version | 1.0 (version code 1) |
-
+Nutri is available under the [MIT License](LICENSE).
