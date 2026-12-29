@@ -2,7 +2,7 @@
 
 Nutri Ai is an Android app concept for tracking nutrition, fasting, and daily wellness plans. It is built with Kotlin and Jetpack Compose, with a light-first glassmorphic visual style.
 
-> **Project status:** The app currently uses an in-memory fake repository and sample data. Screens demonstrate the product experience; data is not persisted to a live backend.
+> **Project status:** Nutri is an Android prototype. Some local data flows use Room-backed repositories, while the broader screen experience still includes in-memory sample state. There is no production account service or cloud backend.
 
 ## Preview
 
@@ -29,7 +29,7 @@ The current screens are backed by sample data. Account, settings, and backend in
   <img src="https://img.shields.io/badge/JDK-25-007396?style=flat-square&logo=openjdk&logoColor=white" alt="JDK">
 </p>
 
-> **Note:** This project is currently focused entirely on a high-fidelity **Jetpack Compose UI/UX implementation** powered by local in-memory sample data and view models. It serves as a robust frontend foundation ready for upcoming Firebase Authentication, Room database caching, and AI integration.
+> **Note:** This project focuses on a high-fidelity **Jetpack Compose UI/UX implementation**. It includes Room-backed local repositories for selected data and in-memory sample state for broader screens. Firebase Authentication, cloud sync, and AI integrations are not configured as production services.
 
 - **UI Framework:** Kotlin & Jetpack Compose (Declarative UI)
 - **Design System:** Material 3 with custom glassmorphic theme tokens
@@ -82,8 +82,9 @@ The checked-in tests are starter examples; feature-specific test coverage has no
 ```text
 app/src/main/java/com/example/nutri/
 ├── data/
+│   ├── local/          # Room database, entities, DAOs, and converters
 │   ├── model/          # UI and domain-shaped data models
-│   └── repository/     # Repository contract and in-memory fake data
+│   └── repository/     # Local repositories and sample UI-state repository
 ├── ui/
 │   ├── components/     # Shared Compose components
 │   ├── navigation/     # Navigation-related UI
@@ -95,6 +96,10 @@ app/src/main/java/com/example/nutri/
 ## Design System
 
 See [design.md](design.md) for the full color palette, typography, surfaces, gradients, blur, and elevation specifications.
+
+## Contributing and project policies
+
+See [CONTRIBUTION.md](CONTRIBUTION.md) for setup and pull request guidance, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations, and [SECURITY.md](SECURITY.md) for private vulnerability reporting. Project guides are in [docs/](docs/README.md); changes are tracked in [CHANGELOG.md](CHANGELOG.md). Nutri is licensed under the [MIT License](LICENSE).
 
 ## App Configuration
 
