@@ -30,6 +30,26 @@ interface MealDao {
         endOfDayMillis: Long
     ): Flow<List<MealEntity>>
 
+    /**
+     * Emits active (non-deleted) meals across `[startMillis, endMillis)` for
+     * date-bounded analytics (7D / 30D / 90D Insights).
+     */
+    @Query(
+        """
+        SELECT * FROM meals
+        WHERE userId = :userId
+          AND isDeleted = 0
+          AND consumedAt >= :startMillis
+          AND consumedAt < :endMillis
+        ORDER BY consumedAt ASC
+        """
+    )
+    fun observeMealsInRange(
+        userId: String,
+        startMillis: Long,
+        endMillis: Long
+    ): Flow<List<MealEntity>>
+
     @Query("SELECT * FROM meals WHERE id = :id AND isDeleted = 0 LIMIT 1")
     fun observeMealById(id: String): Flow<MealEntity?>
 

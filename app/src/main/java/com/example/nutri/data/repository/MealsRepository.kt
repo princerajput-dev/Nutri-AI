@@ -18,6 +18,12 @@ import java.util.UUID
 interface MealsRepository {
     fun observeMealsForDate(userId: String, date: LocalDate): Flow<List<MealEntity>>
 
+    fun observeMealsInRange(
+        userId: String,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Flow<List<MealEntity>>
+
     suspend fun addMeal(
         userId: String,
         name: String,
@@ -55,6 +61,21 @@ class RoomMealsRepository(
             userId = userId,
             startOfDayMillis = startOfDayMillis,
             endOfDayMillis = endOfDayMillis
+        )
+    }
+
+    override fun observeMealsInRange(
+        userId: String,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Flow<List<MealEntity>> {
+        val zone = zoneId()
+        val startMillis = startDate.atStartOfDay(zone).toInstant().toEpochMilli()
+        val endMillis = endDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return mealDao.observeMealsInRange(
+            userId = userId,
+            startMillis = startMillis,
+            endMillis = endMillis
         )
     }
 

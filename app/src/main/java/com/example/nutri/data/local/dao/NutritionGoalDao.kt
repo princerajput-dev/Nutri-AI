@@ -28,6 +28,23 @@ interface NutritionGoalDao {
         dateEpochDay: Long
     ): Flow<NutritionGoalEntity?>
 
+    /**
+     * Emits all goal snapshots effective on or before [endEpochDay], ordered
+     * chronologically so Insights can score each past day against its own goal.
+     */
+    @Query(
+        """
+        SELECT * FROM nutrition_goals
+        WHERE userId = :userId
+          AND effectiveFrom <= :endEpochDay
+        ORDER BY effectiveFrom ASC
+        """
+    )
+    fun observeGoalsUpTo(
+        userId: String,
+        endEpochDay: Long
+    ): Flow<List<NutritionGoalEntity>>
+
     @Query(
         """
         SELECT * FROM nutrition_goals

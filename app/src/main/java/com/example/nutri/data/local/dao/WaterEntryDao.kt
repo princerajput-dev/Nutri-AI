@@ -31,6 +31,22 @@ interface WaterEntryDao {
         endOfDayMillis: Long
     ): Flow<List<WaterEntryEntity>>
 
+    @Query(
+        """
+        SELECT * FROM water_entries
+        WHERE userId = :userId
+          AND isDeleted = 0
+          AND recordedAt >= :startMillis
+          AND recordedAt < :endMillis
+        ORDER BY recordedAt ASC
+        """
+    )
+    fun observeWaterEntriesInRange(
+        userId: String,
+        startMillis: Long,
+        endMillis: Long
+    ): Flow<List<WaterEntryEntity>>
+
     @Upsert
     suspend fun upsertWaterEntry(entry: WaterEntryEntity)
 

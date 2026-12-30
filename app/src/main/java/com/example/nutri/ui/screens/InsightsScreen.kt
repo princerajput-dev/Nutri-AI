@@ -81,7 +81,8 @@ fun InsightsScreen(
     uiState: InsightsUiState,
     onSelectRange: (InsightTimeRange) -> Unit,
     modifier: Modifier = Modifier,
-    bottomContentPadding: Dp = 108.dp
+    bottomContentPadding: Dp = 108.dp,
+    hasData: Boolean = true
 ) {
     BoxWithConstraints(
         modifier = modifier
@@ -111,6 +112,34 @@ fun InsightsScreen(
                     selectedRange = uiState.selectedRange,
                     onSelectRange = onSelectRange
                 )
+            }
+
+            if (!hasData) {
+                item(key = "empty_insights_notice") {
+                    NutriCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        borderColor = NutriBorder,
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "No activity logged in this period",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NutriTextPrimary
+                                ),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "Log meals, water, or completed workouts to populate your real ${uiState.selectedRange.label} trends.",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = NutriTextSecondary
+                                )
+                            )
+                        }
+                    }
+                }
             }
 
             item(key = "adherence_card") {

@@ -18,6 +18,8 @@ interface GoalsRepository {
      */
     fun observeGoalForDate(userId: String, date: LocalDate): Flow<NutritionGoalEntity>
 
+    fun observeGoalsUpTo(userId: String, endDate: LocalDate): Flow<List<NutritionGoalEntity>>
+
     /**
      * Saves or updates the goal snapshot effective on [effectiveDate].
      * Updating today's goal leaves earlier dates' goals untouched.
@@ -49,6 +51,14 @@ class RoomGoalsRepository(
         return goalDao.observeGoalForDate(userId = userId, dateEpochDay = epochDay)
             .map { existing -> existing ?: defaultGoal(userId = userId, effectiveFrom = epochDay) }
     }
+
+    override fun observeGoalsUpTo(
+        userId: String,
+        endDate: LocalDate
+    ): Flow<List<NutritionGoalEntity>> = goalDao.observeGoalsUpTo(
+        userId = userId,
+        endEpochDay = endDate.toEpochDay()
+    )
 
     override suspend fun saveGoal(
         userId: String,

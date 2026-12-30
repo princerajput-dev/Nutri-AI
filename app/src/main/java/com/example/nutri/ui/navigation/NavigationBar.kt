@@ -60,7 +60,7 @@ fun NutriBottomNavigationBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(

@@ -1,6 +1,19 @@
 *.iml
 .gradle
 /local.properties
+
+# Firebase and Google Services configuration
+**/google-services*.json
+**/*-firebase-adminsdk-*.json
+**/firebase-service-account*.json
+
+# Local secrets and signing credentials
+.env
+.env.*
+!.env.example
+keystore.properties
+*.jks
+*.keystore
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml

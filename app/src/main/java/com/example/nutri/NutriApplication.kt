@@ -2,6 +2,10 @@ package com.example.nutri
 
 import android.app.Application
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import com.example.nutri.data.ai.AssistantRepository
+import com.example.nutri.data.ai.FirebaseAiAssistantRepository
+import com.example.nutri.data.ai.ImageCompressor
 import com.example.nutri.data.local.NutriDatabase
 import com.example.nutri.data.repository.AgendaRepository
 import com.example.nutri.data.repository.GoalsRepository
@@ -11,6 +15,10 @@ import com.example.nutri.data.repository.RoomGoalsRepository
 import com.example.nutri.data.repository.RoomMealsRepository
 import com.example.nutri.data.repository.RoomWaterRepository
 import com.example.nutri.data.repository.WaterRepository
+import com.google.firebase.Firebase
+import com.google.firebase.appcheck.appCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import com.google.firebase.initialize
 
 /**
  * Lightweight manual dependency container owned by [NutriApplication].
@@ -46,6 +54,18 @@ class AppContainer(context: Context) {
         RoomAgendaRepository(agendaItemDao = database.agendaItemDao())
     }
 
+    val imageCompressor: ImageCompressor by lazy {
+        ImageCompressor(context.applicationContext)
+    }
+
+    /**
+     * Swap to `FirebaseAiAssistantRepository` once `app/google-services.json` is added
+     * and Firebase AI Logic + App Check are enabled in the Firebase Console.
+     */
+    val assistantRepository: AssistantRepository by lazy {
+        FirebaseAiAssistantRepository()
+    }
+
     companion object {
         const val LOCAL_USER_ID = "local_user"
     }
@@ -57,6 +77,13 @@ class NutriApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Firebase.initialize(context = this)
+        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (isDebuggable) {
+            Firebase.appCheck.installAppCheckProviderFactory(
+                DebugAppCheckProviderFactory.getInstance()
+            )
+        }
         container = AppContainer(this)
     }
 }

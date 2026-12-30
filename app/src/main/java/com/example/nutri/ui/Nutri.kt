@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.nutri.NutriApplication
+import com.example.nutri.data.ai.FoodScanResult
+import com.example.nutri.data.ai.NutritionContextSnapshot
 import com.example.nutri.data.local.entity.AgendaItemEntity
 import com.example.nutri.data.local.entity.MealEntity
 import com.example.nutri.data.model.MealType
@@ -60,7 +62,7 @@ import com.example.nutri.data.model.RecipePreview
 import com.example.nutri.data.repository.FakeNutriRepository
 import com.example.nutri.data.repository.NutriRepository
 import com.example.nutri.ui.navigation.NutriBottomNavigationBar
-import com.example.nutri.ui.screens.AutoPlanScreen
+import com.example.nutri.ui.screens.AiHubScreen
 import com.example.nutri.ui.screens.CustomWaterDialog
 import com.example.nutri.ui.screens.EditGoalsDialog
 import com.example.nutri.ui.screens.InsightsScreen
@@ -68,6 +70,8 @@ import com.example.nutri.ui.screens.MealEntryDialog
 import com.example.nutri.ui.screens.NutritionScreen
 import com.example.nutri.ui.screens.PlanYourDayScreen
 import com.example.nutri.ui.screens.ProfileScreen
+import com.example.nutri.ui.viewmodel.AiViewModel
+import com.example.nutri.ui.viewmodel.InsightsViewModel
 import com.example.nutri.ui.viewmodel.PlanViewModel
 import com.example.nutri.ui.viewmodel.formatMinutesToTimeLabel
 import com.example.nutri.ui.viewmodel.NutritionViewModel
@@ -110,9 +114,17 @@ fun Nutri(
     val planDashboardState by planViewModel.state.collectAsStateWithLifecycle()
     val planState = planDashboardState.uiState
 
+    val insightsViewModel: InsightsViewModel = viewModel(
+        factory = InsightsViewModel.factory(appContainer)
+    )
+    val insightsDashboardState by insightsViewModel.state.collectAsStateWithLifecycle()
+
+    val aiViewModel: AiViewModel = viewModel(
+        factory = AiViewModel.factory(appContainer)
+    )
+    val aiState by aiViewModel.state.collectAsStateWithLifecycle()
+
     val nutritionState by repository.nutritionState.collectAsState()
-    val autoPlanState by repository.autoPlanState.collectAsState()
-    val insightsState by repository.insightsState.collectAsState()
     val profileState by repository.profileState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -124,9 +136,11 @@ fun Nutri(
     var showMealDialog by remember { mutableStateOf(false) }
     var mealBeingEdited by remember { mutableStateOf<MealEntity?>(null) }
     var prefillRecipe by remember { mutableStateOf<RecipePreview?>(null) }
+    var prefillScan by remember { mutableStateOf<FoodScanResult?>(null) }
     var dialogInitialMealType by remember { mutableStateOf(MealType.Lunch) }
     var showEditGoalsDialog by remember { mutableStateOf(false) }
     var showCustomWaterDialog by remember { mutableStateOf(false) }
+    var isScannerCameraOpen by remember { mutableStateOf(false) }
 
     fun notify(message: String) {
         scope.launch {
@@ -139,6 +153,12 @@ fun Nutri(
         val message = nutritionDashboardState.errorMessage ?: return@LaunchedEffect
         notify(message)
         nutritionViewModel.clearError()
+    }
+
+    LaunchedEffect(planDashboardState.errorMessage) {
+        val message = planDashboardState.errorMessage ?: return@LaunchedEffect
+        notify(message)
+        planViewModel.clearError()
     }
 
     Box(
@@ -188,12 +208,14 @@ fun Nutri(
                         onToggleMealCompleted = { mealType ->
                             mealBeingEdited = null
                             prefillRecipe = null
+                            prefillScan = null
                             dialogInitialMealType = mealType
                             showMealDialog = true
                         },
                         onRecipeClick = { recipe ->
                             mealBeingEdited = null
                             prefillRecipe = recipe
+                            prefillScan = null
                             dialogInitialMealType = nutritionDashboardState.selectedMealType
                             showMealDialog = true
                         },
@@ -207,12 +229,14 @@ fun Nutri(
                         onAddMealClick = {
                             mealBeingEdited = null
                             prefillRecipe = null
+                            prefillScan = null
                             dialogInitialMealType = nutritionDashboardState.selectedMealType
                             showMealDialog = true
                         },
                         onEditMealClick = { meal ->
                             mealBeingEdited = meal
                             prefillRecipe = null
+                            prefillScan = null
                             dialogInitialMealType = meal.mealType
                             showMealDialog = true
                         },
@@ -268,27 +292,52 @@ fun Nutri(
                 }
 
                 NutriDestination.AutoPlan -> {
-                    AutoPlanScreen(
-                        uiState = autoPlanState,
-                        onSelectFocus = repository::selectAutoPlanFocus,
-                        onPromptChange = repository::updateAutoPlanPrompt,
-                        onToggleSuggestion = repository::toggleAutoPlanSuggestionAccepted,
-                        onApplyToPlan = {
-                            repository.applyAcceptedSuggestionsToPlan()
-                            activeDestinationName = NutriDestination.Plan.name
-                            notify("Added selected AI suggestions to today's agenda")
+                    val contextSnapshot = NutritionContextSnapshot(
+                        consumedCalories = nutritionDashboardState.totals.consumedCalories,
+                        targetCalories = nutritionDashboardState.totals.targetCalories,
+                        remainingCalories = nutritionDashboardState.totals.remainingCalories,
+                        proteinGrams = nutritionDashboardState.totals.proteinGrams,
+                        proteinTargetGrams = nutritionDashboardState.activeGoal.proteinTargetGrams,
+                        carbsGrams = nutritionDashboardState.totals.carbsGrams,
+                        carbsTargetGrams = nutritionDashboardState.activeGoal.carbsTargetGrams,
+                        fatGrams = nutritionDashboardState.totals.fatGrams,
+                        fatTargetGrams = nutritionDashboardState.activeGoal.fatTargetGrams,
+                        waterConsumedMl = nutritionDashboardState.waterConsumedMl,
+                        waterTargetMl = nutritionDashboardState.waterTargetMl
+                    )
+                    AiHubScreen(
+                        uiState = aiState,
+                        nutritionContext = contextSnapshot,
+                        onSelectMode = aiViewModel::selectMode,
+                        onPromptChange = aiViewModel::updatePromptInput,
+                        onSendQuestion = { aiViewModel.sendQuestion(contextSnapshot) },
+                        onSelectCookingStyle = aiViewModel::selectCookingStyle,
+                        onUserNoteChange = aiViewModel::updateUserNote,
+                        onFixResultInputChange = aiViewModel::updateFixResultInput,
+                        onPhotoPicked = aiViewModel::onPhotoPicked,
+                        onCameraBitmapCaptured = aiViewModel::onCameraBitmapCaptured,
+                        onRetryScan = { aiViewModel.analyzeSelectedPhoto() },
+                        onApplyFollowUpChip = aiViewModel::applyFollowUpChip,
+                        onSubmitFixCorrection = aiViewModel::submitFixCorrection,
+                        onClearScan = aiViewModel::clearScan,
+                        onSaveScanToMealLog = { scan ->
+                            mealBeingEdited = null
+                            prefillRecipe = null
+                            prefillScan = scan
+                            dialogInitialMealType = runCatching {
+                                MealType.valueOf(scan.mealTypeSuggestion)
+                            }.getOrDefault(nutritionDashboardState.selectedMealType)
+                            showMealDialog = true
                         },
-                        onRegenerate = {
-                            repository.regenerateAutoPlan()
-                            notify("Updated AI suggestions")
-                        }
+                        onScannerVisibilityChanged = { isScannerCameraOpen = it }
                     )
                 }
 
                 NutriDestination.Insights -> {
                     InsightsScreen(
-                        uiState = insightsState,
-                        onSelectRange = repository::selectInsightRange
+                        uiState = insightsDashboardState.uiState,
+                        onSelectRange = insightsViewModel::selectRange,
+                        hasData = insightsDashboardState.hasSufficientData
                     )
                 }
 
@@ -315,23 +364,23 @@ fun Nutri(
             }
         }
 
-        // Snackbar positioned gracefully above the floating bottom navigation bar
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 86.dp, start = 20.dp, end = 20.dp)
-        )
+        if (!isScannerCameraOpen) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 86.dp, start = 20.dp, end = 20.dp)
+            )
 
-        // Docked floating frosted bottom navigation bar
-        NutriBottomNavigationBar(
-            selectedDestination = activeDestination,
-            onDestinationSelected = { destination ->
-                activeDestinationName = destination.name
-            },
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+            NutriBottomNavigationBar(
+                selectedDestination = activeDestination,
+                onDestinationSelected = { destination ->
+                    activeDestinationName = destination.name
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 
     if (showMealDialog) {
@@ -339,10 +388,12 @@ fun Nutri(
             initialMeal = mealBeingEdited,
             initialMealType = dialogInitialMealType,
             prefillRecipe = prefillRecipe,
+            prefillScan = prefillScan,
             onDismiss = {
                 showMealDialog = false
                 mealBeingEdited = null
                 prefillRecipe = null
+                prefillScan = null
             },
             onSave = { name, mealType, servingSize, calories, protein, carbs, fat ->
                 val existing = mealBeingEdited
@@ -374,6 +425,7 @@ fun Nutri(
                 showMealDialog = false
                 mealBeingEdited = null
                 prefillRecipe = null
+                prefillScan = null
             }
         )
     }

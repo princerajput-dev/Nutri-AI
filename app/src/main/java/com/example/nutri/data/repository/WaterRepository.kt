@@ -14,6 +14,12 @@ import java.util.UUID
 interface WaterRepository {
     fun observeEntriesForDate(userId: String, date: LocalDate): Flow<List<WaterEntryEntity>>
 
+    fun observeEntriesInRange(
+        userId: String,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Flow<List<WaterEntryEntity>>
+
     suspend fun addWater(
         userId: String,
         amountMl: Int,
@@ -43,6 +49,21 @@ class RoomWaterRepository(
             userId = userId,
             startOfDayMillis = startOfDayMillis,
             endOfDayMillis = endOfDayMillis
+        )
+    }
+
+    override fun observeEntriesInRange(
+        userId: String,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Flow<List<WaterEntryEntity>> {
+        val zone = zoneId()
+        val startMillis = startDate.atStartOfDay(zone).toInstant().toEpochMilli()
+        val endMillis = endDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return waterEntryDao.observeWaterEntriesInRange(
+            userId = userId,
+            startMillis = startMillis,
+            endMillis = endMillis
         )
     }
 

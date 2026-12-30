@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -54,9 +53,6 @@ import com.example.nutri.ui.theme.NutriDivider
 import com.example.nutri.ui.theme.NutriGreenSoft
 import com.example.nutri.ui.theme.NutriGreenText
 import com.example.nutri.ui.theme.NutriOrange
-import com.example.nutri.ui.theme.NutriOrangeSoft
-import com.example.nutri.ui.theme.NutriPeach
-import com.example.nutri.ui.theme.NutriSkyBlue
 import com.example.nutri.ui.theme.NutriSurface
 import com.example.nutri.ui.theme.NutriSurfaceMuted
 import com.example.nutri.ui.theme.NutriTextPrimary
@@ -115,16 +111,6 @@ fun ProfileScreen(
                     thickness = 1.dp,
                     color = NutriDivider
                 )
-            }
-
-            if (uiState.showPremiumBanner && !uiState.user.isPremium) {
-                item(key = "premium_banner") {
-                    PremiumUpgradeBanner(onClick = onUpgradeClick)
-                }
-            } else if (uiState.user.isPremium) {
-                item(key = "premium_active") {
-                    PremiumActiveBadgeCard()
-                }
             }
 
             item(key = "settings_list") {
@@ -308,134 +294,6 @@ private fun ProfileActionPill(
                 ),
                 maxLines = 1
             )
-        }
-    }
-}
-
-@Composable
-private fun PremiumUpgradeBanner(onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, Color.White),
-        shadowElevation = 2.dp
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.horizontalGradient(
-                        0.0f to NutriPeach,
-                        0.38f to Color(0xFFFFFFFF),
-                        0.68f to Color(0xFFF6FAFF),
-                        1.0f to NutriSkyBlue
-                    )
-                )
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(NutriOrangeSoft.copy(alpha = 0.9f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = NutriIcons.Crown,
-                        contentDescription = null,
-                        tint = NutriOrange,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Upgrade To Premium",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NutriTextPrimary
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = "Please upgrade to premium to enjoy maximum benefits of Nutri AI.",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = NutriTextSecondary
-                        ),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Icon(
-                    imageVector = NutriIcons.ChevronRight,
-                    contentDescription = "Upgrade",
-                    tint = NutriTextPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PremiumActiveBadgeCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = NutriOrangeSoft,
-        border = BorderStroke(1.dp, NutriOrange.copy(alpha = 0.25f))
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(NutriOrange, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = NutriIcons.Crown,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Nutri AI Premium Active",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = NutriTextPrimary
-                    )
-                )
-                Text(
-                    text = "Unlimited AI Auto-Plans & deep metabolic insights unlocked.",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        color = NutriTextSecondary
-                    )
-                )
-            }
         }
     }
 }

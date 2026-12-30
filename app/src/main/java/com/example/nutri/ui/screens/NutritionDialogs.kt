@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.nutri.data.ai.FoodScanResult
 import com.example.nutri.data.local.entity.MealEntity
 import com.example.nutri.data.local.entity.NutritionGoalEntity
 import com.example.nutri.data.model.MealType
@@ -56,29 +57,43 @@ fun MealEntryDialog(
         carbsGrams: Int,
         fatGrams: Int
     ) -> Unit,
-    prefillRecipe: RecipePreview? = null
+    prefillRecipe: RecipePreview? = null,
+    prefillScan: FoodScanResult? = null
 ) {
     val isEditing = initialMeal != null
-    var name by remember(initialMeal, prefillRecipe) {
-        mutableStateOf(initialMeal?.name ?: prefillRecipe?.title.orEmpty())
+    var name by remember(initialMeal, prefillRecipe, prefillScan) {
+        mutableStateOf(initialMeal?.name ?: prefillScan?.dishTitle ?: prefillRecipe?.title.orEmpty())
     }
-    var mealType by remember(initialMeal, initialMealType, prefillRecipe) {
-        mutableStateOf(initialMeal?.mealType ?: initialMealType)
+    var mealType by remember(initialMeal, initialMealType, prefillRecipe, prefillScan) {
+        val scanMealType = prefillScan?.mealTypeSuggestion?.let { suggestion ->
+            runCatching { MealType.valueOf(suggestion) }.getOrNull()
+        }
+        mutableStateOf(initialMeal?.mealType ?: scanMealType ?: initialMealType)
     }
-    var servingSize by remember(initialMeal, prefillRecipe) {
-        mutableStateOf(initialMeal?.servingSize ?: "1 serving")
+    var servingSize by remember(initialMeal, prefillRecipe, prefillScan) {
+        mutableStateOf(
+            initialMeal?.servingSize
+                ?: prefillScan?.scaleReferenceUsed?.takeIf { it.isNotBlank() }
+                ?: "1 serving"
+        )
     }
-    var caloriesText by remember(initialMeal, prefillRecipe) {
-        mutableStateOf((initialMeal?.calories ?: prefillRecipe?.calories)?.toString().orEmpty())
+    var caloriesText by remember(initialMeal, prefillRecipe, prefillScan) {
+        mutableStateOf(
+            (initialMeal?.calories ?: prefillScan?.totals?.calories ?: prefillRecipe?.calories)
+                ?.toString().orEmpty()
+        )
     }
-    var proteinText by remember(initialMeal, prefillRecipe) {
-        mutableStateOf((initialMeal?.proteinGrams ?: prefillRecipe?.proteinGrams)?.toString().orEmpty())
+    var proteinText by remember(initialMeal, prefillRecipe, prefillScan) {
+        mutableStateOf(
+            (initialMeal?.proteinGrams ?: prefillScan?.totals?.proteinGrams ?: prefillRecipe?.proteinGrams)
+                ?.toString().orEmpty()
+        )
     }
-    var carbsText by remember(initialMeal, prefillRecipe) {
-        mutableStateOf(initialMeal?.carbsGrams?.toString().orEmpty())
+    var carbsText by remember(initialMeal, prefillRecipe, prefillScan) {
+        mutableStateOf((initialMeal?.carbsGrams ?: prefillScan?.totals?.carbsGrams)?.toString().orEmpty())
     }
-    var fatText by remember(initialMeal, prefillRecipe) {
-        mutableStateOf(initialMeal?.fatGrams?.toString().orEmpty())
+    var fatText by remember(initialMeal, prefillRecipe, prefillScan) {
+        mutableStateOf((initialMeal?.fatGrams ?: prefillScan?.totals?.fatGrams)?.toString().orEmpty())
     }
 
     val calories = caloriesText.toIntOrNull()
